@@ -1,11 +1,11 @@
 <resources>
     <string name="app_name">PixShaft Lite</string>
-    <color name="window_bg">#F5F8FA</color>
+    <color name="window_bg">#F8F7FC</color>
     <style name="LiteTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#0078B8</item>
-        <item name="android:statusBarColor">#145477</item>
-        <item name="android:navigationBarColor">#163B50</item>
+        <item name="android:colorAccent">#6A4BC5</item>
+        <item name="android:statusBarColor">#30204E</item>
+        <item name="android:navigationBarColor">#262331</item>
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>

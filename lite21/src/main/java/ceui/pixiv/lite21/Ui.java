@@ -9,8 +9,8 @@ import android.view.View;
 import android.widget.*;
 
 final class Ui {
-    static final int PAPER=Color.rgb(245,248,250), INK=Color.rgb(23,53,70), MUTED=Color.rgb(79,105,118);
-    static final int BLUE=Color.rgb(0,120,184), WHITE=Color.WHITE;
+    static final int PAPER=0xFFF8F7FC, INK=0xFF262331, MUTED=0xFF716C80;
+    static final int BLUE=0xFF6A4BC5, WHITE=Color.WHITE, TINT=0xFFEAE2FF, ON_TINT=0xFF493478;
     static int dp(Context c,float v){return (int)(v*c.getResources().getDisplayMetrics().density+0.5f);}
     static LinearLayout column(Context c){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.VERTICAL);return l;}
     static LinearLayout row(Context c){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.HORIZONTAL);return l;}
@@ -19,8 +19,10 @@ final class Ui {
         if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;
     }
     static Button button(Context c,String s){
-        Button b=new Button(c);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(c,48));return b;
+        Button b=new Button(c);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(c,48));b.setTextColor(ON_TINT);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x226A4BC5),rounded(c,TINT,24),null));b.setPadding(dp(c,12),0,dp(c,12),0);return b;
     }
+    static Button primary(Context c,String s){Button b=button(c,s);b.setTextColor(WHITE);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF),rounded(c,BLUE,24),null));return b;}
+    static Button glass(Context c,String s){Button b=button(c,s);b.setTextColor(Color.WHITE);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF),rounded(c,0xD92B2935,24),null));return b;}
     static GradientDrawable rounded(Context c,int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;
     }

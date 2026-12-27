@@ -1,16 +1,17 @@
-# PixShaft Lite · Android 5.0
+# PixShaft Lite · Android 5.0 · V3 compatibility port
 
 A separate lightweight Android 5.0 compatibility module within the Pixiv-Shaft fork. It is **not** a minSdk override or a downgraded copy of the modern app. The normal upstream app remains unchanged.
 
-## Scope
-
-- Existing Pixiv account login through the upstream OAuth PKCE protocol and the system browser. Users may alternatively enter their own refresh token locally.
-- Artwork recommendations, daily ranking, tag/keyword search, public bookmarks, paging, artwork detail, multi-page still-image browsing, bookmark add/remove and saving original images through Android's file picker.
-- A small native Android UI, bounded image loading and an API 21-compatible encrypted token vault. All network connections use HTTPS with the system's normal certificate checks.
-- Default display is ordinary non-restricted artwork.
-
-Not included: AI inference, Cronet/HTTP3 or proxy routing, MMKV, Hilt, Room, analytics/crash-reporting SDKs, upstream community or donation services, novels, Ugoira animation, widgets, background queues and cloud sync. The modern upstream layout is not reproduced.
-
+## Scope (0.2.0)
+ 
+- Existing Pixiv account login through upstream OAuth PKCE and the system browser; optional local refresh-token import.
+- Illustration recommendations, daily ranking, search, public and private bookmark shelves, server bookmark-tag lists with pagination, tag-filtered collections, bookmark detail/edit/delete with explicit visibility and preserved registered tags.
+- Advanced illustration search: sort, match target, illustration/manga/ugoira type, aspect ratio, resolution, dates, bookmark ranges and Xusers入り tags, AI modes, exclude bookmarked, tool/language and potential-violation switch. Numeric/AI/type restrictions also have a client fallback. Popular sorting remains subject to the user's actual account entitlement; no premium-account borrowing.
+- API21 port of the upstream V3 content recipe: edge-to-edge image-first detail, scrolling overlay toolbar, floating download/bookmark capsule, page count and multi-page controls, secondary immersive viewer with swipe navigation and pinch zoom. Older devices use the upstream design's opaque/translucent scrim fallback instead of unsupported real-time glass/blur. Private collection screens use FLAG_SECURE.
+- Static artwork previews, original-image save via the system file picker, bounded images, encrypted local session. No TLS validation bypass. Ordinary-content display remains the default.
+ 
+This is an API21 V3-compatible port, not the complete modern upstream UI or feature set. Still not included: novels, Ugoira playback (static previews only), comments/social/community, author hub, offline bookmark mirror, advanced local library management, premium community features, analytics, AI inference, widgets, background queues, proxy/Cronet/HTTP3, Room/Hilt/MMKV and new hardware glass effects. Live authenticated workflows still require a user account and actual target-device validation.
+ 
 ## Architecture and compatibility
 
 - Compiles directly against the official Android API 21 platform JAR; no newer Android platform symbols, manifest-only compatibility flags or Gradle dependency overrides.
@@ -51,7 +52,9 @@ adb install -r lite21/build/test/runtime-smoke.apk
 adb shell am instrument -w ceui.pixiv.lite21.test/android.test.InstrumentationTestRunner
 ```
 
-Run the instrumentation on an isolated Android 5.0 test device with no personal account. Tests cover activity startup, encrypted vault/PKCE and URL/model validation without contacting Pixiv.
+Run the instrumentation on an isolated Android 5.0 test device with no personal account. Tests cover activity startup, encrypted vault/PKCE, URL/model validation, private shelf query/tag form, filter mapping/fallback, and detail/filter UI startup without contacting Pixiv.
+
+**Validation of 0.2.0:** rebuilt against the official API 21 platform JAR, v1-signature and no native libraries verified, installed on official API 21 x86 emulator, all 6 offline instrumentation tests passed. Actual Pixiv account calls, ARM hardware, and full modern V3 visual parity remain unverified.
 
 **Validation of 0.1.0:** the APK installed on an official API 21 x86 emulator; all 3 runtime smoke tests passed. The ARMv7 system image was available, but the current host emulator does not support the legacy ARM32 engine. ARM compatibility is established by the API 21 build and the absence of native libraries, not an ARM hardware run. A real authenticated Pixiv session and ARM-device test remain to be verified.
 
@@ -59,4 +62,5 @@ Run the instrumentation on an isolated Android 5.0 test device with no personal 
 
 - [Pixiv-Shaft upstream](https://github.com/CeuiLiSA/Pixiv-Shaft), classic commit `994c5a850a9aaac3661f7fa422c40c4a68922548`, GPL-2.0. Reused `ImageUrlsBean` and `TagsBean` sources; the API routes are based on `app/src/main/java/ceui/pixiv/api/API.kt`.
 - [pixiv-login v1.4.1](https://github.com/SoxiaLiSA/pixiv-login/tree/1.4.1), MIT, commit `a4113ef768001122c5cc306d62f6fd0dadae0db0`. OAuth protocol details are adapted to API 21 platform JCA and HTTPS.
+- The V3 compatibility UI follows docs/v3-design-philosophy.md, fragment_artwork_v3.xml, view_v3_fab_bar.xml, SearchFilterV3.kt and Pixiv API mappings in API.kt.
 - The module is distributed under the upstream GPL-2.0 license; see [LICENSE](LICENSE). Pixiv artwork remains subject to its creators' rights and Pixiv's terms. This is an unofficial client, not affiliated with Pixiv.

@@ -42,4 +42,34 @@ public final class RuntimeSmokeTest extends InstrumentationTestCase {
         assertFalse(PixivApi.trustedImage("https://i.pximg.net.evil.invalid/a.jpg"));
         try{PixivApi.validateApi("https://evil.invalid/v1/test");fail("Accepted unsafe API host");}catch(java.io.IOException expected){}
     }
+    public void testPrivateShelfAndBookmarkForm() throws Exception {
+        Uri url=Uri.parse(MainActivity.bookmarkUrl(123,"private","插画 & 漫画"));
+        assertEquals("/v1/user/bookmarks/illust",url.getPath());
+        assertEquals("123",url.getQueryParameter("user_id"));
+        assertEquals("private",url.getQueryParameter("restrict"));
+        assertEquals("插画 & 漫画",url.getQueryParameter("tag"));
+        String[] form=DetailActivity.bookmarkForm(456,"private",java.util.Arrays.asList("收藏 A","& B"));
+        assertEquals("private",form[3]);assertEquals("tags[]",form[4]);assertEquals("收藏 A",form[5]);
+        assertEquals("tags[]",form[6]);assertEquals("& B",form[7]);
+        try{MainActivity.bookmarkUrl(123,"invalid",null);fail("invalid privacy accepted");}catch(IllegalArgumentException expected){}
+    }
+    public void testAdvancedFilterMappingAndFallback() throws Exception {
+        SearchOptions o=new SearchOptions();o.target="exact_match_for_tags";o.min=500;o.max=1000;o.bucket=1000;o.ai=1;o.ratio="portrait";o.resolution=2;
+        o.type="illust";o.start="2026-01-01";o.excludeBookmarks=true;
+        Uri uri=Uri.parse(o.url("初音ミク"));assertEquals("初音ミク 1000users入り",uri.getQueryParameter("word"));assertEquals("500",uri.getQueryParameter("bookmark_num_min"));
+        assertEquals("1",uri.getQueryParameter("search_ai_type"));assertEquals("1000",uri.getQueryParameter("height_min"));assertEquals("2999",uri.getQueryParameter("width_max"));assertEquals("exact_match_for_tags",uri.getQueryParameter("search_target"));
+        JSONObject j=new JSONObject().put("id",5).put("type","illust").put("width",1200).put("height",1800).put("total_bookmarks",900).put("illust_ai_type",1);
+        assertTrue(o.accepts(j));j.put("is_bookmarked",true);assertFalse(o.accepts(j));j.put("is_bookmarked",false).put("illust_ai_type",2);assertFalse(o.accepts(j));j.put("illust_ai_type",1).put("total_bookmarks",1001);assertFalse(o.accepts(j));
+        assertTrue(SearchOptions.dateValid("2024-02-29"));assertFalse(SearchOptions.dateValid("2025-02-29"));
+    }
+    public void testV3DetailAndFilterSheetStart() throws Throwable {
+        Intent detail=new Intent(getInstrumentation().getTargetContext(),DetailActivity.class);detail.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);detail.putExtra("private_shelf",true);
+        final Activity a=getInstrumentation().startActivitySync(detail);getInstrumentation().waitForIdleSync();
+        assertFalse(a.isFinishing());assertTrue((a.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+        assertTrue(a.getWindow().getDecorView().findViewById(android.R.id.content) instanceof android.widget.FrameLayout);
+        runTestOnUiThread(new Runnable(){public void run(){
+            FilterSheet.show(a,new SearchOptions(),new FilterSheet.Apply(){public void apply(SearchOptions o){}});
+        }});getInstrumentation().waitForIdleSync();
+        runTestOnUiThread(new Runnable(){public void run(){a.finish();}});
+    }
 }
