@@ -11,6 +11,7 @@ import java.util.*;
 final class SearchOptions {
     String sort="date_desc", target="", ratio="", type="", start="", end="", tool="", lang="";
     int min=0,max=0,bucket=0,ai=0,resolution=0;
+    AgeRating age=AgeRating.SAFE_ONLY;
     boolean excludeBookmarks=false, excludePotentialViolation=false;
     String url(String raw) {
         String word=raw.trim()+(bucket>0?" "+bucket+"users入り":"");
@@ -30,7 +31,7 @@ final class SearchOptions {
     }
     static void put(Uri.Builder b,String key,String v){if(v!=null&&!v.isEmpty())b.appendQueryParameter(key,v);}
     boolean accepts(JSONObject j){
-        if(!Artwork.show(j))return false;
+        if(!Artwork.show(j,age))return false;
         int n=j.optInt("total_bookmarks",-1),a=j.optInt("illust_ai_type",0),w=j.optInt("width"),h=j.optInt("height");
         if(n>=0&&((min>0&&n<min)||(max>0&&n>max)))return false;
         if((ai==1&&a==2)||(ai==2&&a!=2)||(excludeBookmarks&&j.optBoolean("is_bookmarked")))return false;
@@ -46,5 +47,5 @@ final class SearchOptions {
         if(!s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"))return false;
         SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd",Locale.US);f.setLenient(false);f.parse(s);return true;
     }catch(Exception e){return false;}}
-    int count(){return (sort.equals("date_desc")?0:1)+(target.isEmpty()?0:1)+(ratio.isEmpty()?0:1)+(type.isEmpty()?0:1)+(start.isEmpty()&&end.isEmpty()?0:1)+(min==0&&max==0?0:1)+(bucket==0?0:1)+(!tool.isEmpty()?1:0)+(!lang.isEmpty()?1:0)+(ai==0?0:1)+(resolution==0?0:1)+(excludeBookmarks?1:0)+(excludePotentialViolation?1:0);}
+    int count(){return (sort.equals("date_desc")?0:1)+(target.isEmpty()?0:1)+(ratio.isEmpty()?0:1)+(type.isEmpty()?0:1)+(start.isEmpty()&&end.isEmpty()?0:1)+(min==0&&max==0?0:1)+(bucket==0?0:1)+(!tool.isEmpty()?1:0)+(!lang.isEmpty()?1:0)+(ai==0?0:1)+(resolution==0?0:1)+(excludeBookmarks?1:0)+(excludePotentialViolation?1:0)+(age==AgeRating.SAFE_ONLY?0:1);}
 }

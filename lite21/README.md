@@ -2,13 +2,13 @@
 
 A separate lightweight Android 5.0 compatibility module within the Pixiv-Shaft fork. It is **not** a minSdk override or a downgraded copy of the modern app. The normal upstream app remains unchanged.
 
-## Scope (0.2.0)
+## Scope (0.3.0)
  
 - Existing Pixiv account login through upstream OAuth PKCE and the system browser; optional local refresh-token import.
 - Illustration recommendations, daily ranking, search, public and private bookmark shelves, server bookmark-tag lists with pagination, tag-filtered collections, bookmark detail/edit/delete with explicit visibility and preserved registered tags.
 - Advanced illustration search: sort, match target, illustration/manga/ugoira type, aspect ratio, resolution, dates, bookmark ranges and Xusers入り tags, AI modes, exclude bookmarked, tool/language and potential-violation switch. Numeric/AI/type restrictions also have a client fallback. Popular sorting remains subject to the user's actual account entitlement; no premium-account borrowing.
 - API21 port of the upstream V3 content recipe: edge-to-edge image-first detail, scrolling overlay toolbar, floating download/bookmark capsule, page count and multi-page controls, secondary immersive viewer with swipe navigation and pinch zoom. Older devices use the upstream design's opaque/translucent scrim fallback instead of unsupported real-time glass/blur. Private collection screens use FLAG_SECURE.
-- Static artwork previews, original-image save via the system file picker, bounded images, encrypted local session. No TLS validation bypass. Ordinary-content display remains the default.
+- Static artwork previews, original-image save via the system file picker, bounded images, encrypted local session. No TLS validation bypass. Age filtering defaults to all ages on every fresh launch and logout. The rating control is available on recommendations, ranking, search and bookmark shelves, and in V3 advanced filters. It follows the official x_restrict classification (all ages, all account-visible works, R-18, R-18G, both restricted categories) and marks each result with its category. The same selection is checked again when opening details. It does not modify the account age settings or request otherwise inaccessible works.
  
 This is an API21 V3-compatible port, not the complete modern upstream UI or feature set. Still not included: novels, Ugoira playback (static previews only), comments/social/community, author hub, offline bookmark mirror, advanced local library management, premium community features, analytics, AI inference, widgets, background queues, proxy/Cronet/HTTP3, Room/Hilt/MMKV and new hardware glass effects. Live authenticated workflows still require a user account and actual target-device validation.
  
@@ -52,7 +52,9 @@ adb install -r lite21/build/test/runtime-smoke.apk
 adb shell am instrument -w ceui.pixiv.lite21.test/android.test.InstrumentationTestRunner
 ```
 
-Run the instrumentation on an isolated Android 5.0 test device with no personal account. Tests cover activity startup, encrypted vault/PKCE, URL/model validation, private shelf query/tag form, filter mapping/fallback, and detail/filter UI startup without contacting Pixiv.
+Run the instrumentation on an isolated Android 5.0 test device with no personal account. Tests cover activity startup, encrypted vault/PKCE, URL/model validation, private shelf query/tag form, filter mapping/fallback, detail/filter UI startup and classification metadata mapping without contacting Pixiv.
+
+**Validation of 0.3.0:** API 21 compilation, v1 signature and ABI-neutral package verified; installed on the official Android 5.0 x86 emulator with all 7 offline instrumentation tests passing, including age metadata and account-visibility checks. A new local test signing key was used, so builds signed by the previous key require reinstall. Real ARM hardware and authenticated account behavior remain unverified.
 
 **Validation of 0.2.0:** rebuilt against the official API 21 platform JAR, v1-signature and no native libraries verified, installed on official API 21 x86 emulator, all 6 offline instrumentation tests passed. Actual Pixiv account calls, ARM hardware, and full modern V3 visual parity remain unverified.
 

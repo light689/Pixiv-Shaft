@@ -75,7 +75,7 @@ public class DetailActivity extends Activity {
         if(id<=0){status.setText("作品编号无效");return;}
         jobs.execute(new Runnable(){public void run(){
             try{JSONObject j=api.getJson(PixivApi.url("v1/illust/detail","filter","for_android","illust_id",String.valueOf(id))).getJSONObject("illust");
-                if(!Artwork.show(j))throw new IOException("此作品不属于 Lite 默认显示的普通内容");
+                if(!Artwork.show(j,AgeRating.parse(getIntent().getStringExtra("age_rating"))))throw new IOException("此作品不符合当前年龄分级或账号访问范围");
                 final Artwork result=new Artwork(j);
                 String r=null;boolean known=false;ArrayList<String> savedTags=new ArrayList<>();
                 try{JSONObject detail=api.getJson(PixivApi.url("v2/illust/bookmark/detail","illust_id",""+id)).getJSONObject("bookmark_detail");
@@ -84,7 +84,7 @@ public class DetailActivity extends Activity {
                 }catch(Exception ignored){ /* existing collection metadata unavailable: do not overwrite it */ }
                 final String visibility=r;final boolean verified=known;final ArrayList<String> registered=savedTags;
                 runOnUiThread(new Runnable(){public void run(){
-                if(isFinishing()||isDestroyed())return;art=result;bookmarkRestrict=visibility;bookmarkKnown=verified;bookmarkTags.clear();bookmarkTags.addAll(registered);if("private".equals(bookmarkRestrict)&&art.bookmarked)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);page=Math.max(0,Math.min(page,art.pages.size()-1));name.setText(art.title);topTitle.setText(art.title);artist.setText(art.artist);
+                if(isFinishing()||isDestroyed())return;art=result;bookmarkRestrict=visibility;bookmarkKnown=verified;bookmarkTags.clear();bookmarkTags.addAll(registered);if("private".equals(bookmarkRestrict)&&art.bookmarked)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);page=Math.max(0,Math.min(page,art.pages.size()-1));name.setText(art.title);topTitle.setText(art.title);artist.setText(art.artist+" · "+AgeRating.classificationLabel(art.ageCode));
                 caption.setText(Html.fromHtml(art.caption));StringBuilder t=new StringBuilder();for(ceui.lisa.models.TagsBean x:art.tags){if(t.length()>0)t.append("  ");t.append('#').append(x.getName());}
                 tags.setText(t);bookmark.setEnabled(true);save.setEnabled(true);status.setText("静态预览 · "+art.type);showPage();
                 }});

@@ -72,4 +72,26 @@ public final class RuntimeSmokeTest extends InstrumentationTestCase {
         }});getInstrumentation().waitForIdleSync();
         runTestOnUiThread(new Runnable(){public void run(){a.finish();}});
     }
+    public void testAgeRatingUsesOnlyOfficialClassification() throws Exception {
+        JSONObject work=new JSONObject().put("id",42).put("visible",true).put("type","illust");
+        SearchOptions o=new SearchOptions();
+        assertEquals(AgeRating.SAFE_ONLY,o.age);
+        assertTrue(o.accepts(work)); // absent metadata follows upstream default
+        work.put("x_restrict",0).put("sanity_level",6);
+        assertTrue(o.accepts(work)); // sanity_level is not Pixiv age classification
+        work.put("x_restrict",1).put("sanity_level",0);
+        assertFalse(o.accepts(work));assertTrue(Artwork.show(work,AgeRating.R18));
+        assertFalse(Artwork.show(work,AgeRating.R18G));assertTrue(Artwork.show(work,AgeRating.RESTRICTED));
+        o.age=AgeRating.R18;assertTrue(o.accepts(work));assertEquals(1,o.count());
+        work.put("x_restrict",2);
+        assertFalse(o.accepts(work));assertTrue(Artwork.show(work,AgeRating.R18G));assertTrue(Artwork.show(work,AgeRating.RESTRICTED));assertTrue(Artwork.show(work,AgeRating.ALL));
+        work.put("visible",false);assertFalse(Artwork.show(work,AgeRating.ALL));
+        work.put("visible",true).put("x_restrict",3);assertFalse(Artwork.show(work,AgeRating.ALL));
+        work.put("x_restrict","unknown");assertFalse(Artwork.show(work,AgeRating.ALL));
+        assertEquals(AgeRating.SAFE_ONLY,AgeRating.parse("INVALID"));
+        assertEquals(AgeRating.R18G,AgeRating.parse("R18G"));
+        // The query may carry search filters, never a spoofed age or account setting.
+        Uri search=Uri.parse(o.url("test"));
+        assertNull(search.getQueryParameter("x_restrict"));assertNull(search.getQueryParameter("restrict"));
+    }
 }

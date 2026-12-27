@@ -22,7 +22,7 @@ public class MainActivity extends Activity {
     private TextView account,status,heading;
     private EditText search;
     private LinearLayout loginBox,feedBox;
-    private Button more,login,filterButton,publicShelf,privateShelf,tagButton;
+    private Button more,login,filterButton,publicShelf,privateShelf,tagButton,ageButton;
     private LinearLayout searchRow,shelfRow;
     private SearchOptions filter=new SearchOptions();
     private String restrict="public",bookmarkTag=null;
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         search=new EditText(this);search.setSingleLine(true);search.setHint("画作、标签或作者");search.setTextSize(16);
         searchRow.addView(search,new LinearLayout.LayoutParams(0,-2,1));Button submit=Ui.button(this,"查找");searchRow.addView(submit);
         filterButton=Ui.button(this,"筛选");searchRow.addView(filterButton);
-        filterButton.setOnClickListener(new View.OnClickListener(){public void onClick(View v){FilterSheet.show(MainActivity.this,filter,new FilterSheet.Apply(){public void apply(SearchOptions o){filter=o;filterButton.setText(o.count()==0?"筛选":"筛选 "+o.count());String q=search.getText().toString().trim();if(!q.isEmpty())openFeed("搜索",q);}});}});
+        filterButton.setOnClickListener(new View.OnClickListener(){public void onClick(View v){FilterSheet.show(MainActivity.this,filter,new FilterSheet.Apply(){public void apply(SearchOptions o){filter=o;updateRatingLabel();String q=search.getText().toString().trim();if(!q.isEmpty())openFeed("搜索",q);else if(baseUrl!=null){generation++;baseUrl=null;next=null;loading=false;items.clear();seen.clear();adapter.notifyDataSetChanged();status.setText("输入关键词或选择高级筛选");more.setEnabled(false);}}});}});
         submit.setOnClickListener(new View.OnClickListener(){public void onClick(View v){String q=search.getText().toString().trim();if(!q.isEmpty())openFeed("搜索",q);}});
         search.setOnEditorActionListener(new TextView.OnEditorActionListener(){public boolean onEditorAction(TextView v,int id,android.view.KeyEvent event){if(id!=0||event!=null){String q=search.getText().toString().trim();if(!q.isEmpty())openFeed("搜索",q);return true;}return false;}});
         feedBox.addView(searchRow);searchRow.setVisibility(View.GONE);
@@ -79,10 +79,10 @@ public class MainActivity extends Activity {
         LinearLayout titleRow=Ui.row(this);Ui.pad(titleRow,8);heading=Ui.text(this,"推荐",17,Ui.INK,true);
         titleRow.addView(heading,new LinearLayout.LayoutParams(0,-2,1));Button refresh=Ui.button(this,"刷新");
         refresh.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(baseUrl!=null)reset(baseUrl);}});
-        titleRow.addView(refresh);feedBox.addView(titleRow);
+        ageButton=Ui.button(this,"全年龄");ageButton.setContentDescription("年龄分级");ageButton.setOnClickListener(new View.OnClickListener(){public void onClick(View v){chooseAgeRating();}});titleRow.addView(ageButton);titleRow.addView(refresh);feedBox.addView(titleRow);
         grid=new GridView(this);grid.setNumColumns(2);grid.setHorizontalSpacing(Ui.dp(this,6));grid.setVerticalSpacing(Ui.dp(this,6));Ui.pad(grid,6);grid.setClipToPadding(false);grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         adapter=new FeedAdapter();grid.setAdapter(adapter);
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener(){public void onItemClick(AdapterView<?> parent,View view,int i,long id){Intent intent=new Intent(MainActivity.this,DetailActivity.class);intent.putExtra("id",items.get(i).id);intent.putExtra("private_shelf","收藏".equals(mode)&&"private".equals(restrict));startActivityForResult(intent,12);}});
+        grid.setOnItemClickListener(new AdapterView.OnItemClickListener(){public void onItemClick(AdapterView<?> parent,View view,int i,long id){Intent intent=new Intent(MainActivity.this,DetailActivity.class);intent.putExtra("id",items.get(i).id);intent.putExtra("age_rating",filter.age.name());intent.putExtra("private_shelf","收藏".equals(mode)&&"private".equals(restrict));startActivityForResult(intent,12);}});
         grid.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int state){}
             public void onScroll(AbsListView v,int first,int visible,int total){if(!loading&&next!=null&&total>0&&first+visible>=total-4)load(next);}});
         feedBox.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
@@ -92,13 +92,13 @@ public class MainActivity extends Activity {
     }
     private void updateAccount(){
         boolean yes=api.loggedIn();loginBox.setVisibility(yes?View.GONE:View.VISIBLE);feedBox.setVisibility(yes?View.VISIBLE:View.GONE);
-        login.setText(yes?"账号":"登录");account.setText(yes?api.userName()+" · 普通内容":"Android 5.0 · 独立精简版");
+        login.setText(yes?"账号":"登录");account.setText(yes?api.userName()+" · "+filter.age.label:"Android 5.0 · 独立精简版");
     }
     private void accountDialog(){
         if(!api.loggedIn()){beginLogin();return;}
         new AlertDialog.Builder(this).setTitle(api.userName()).setItems(new String[]{"返回","退出本机账号"},
           new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){
-            if(i==1){generation++;items.clear();seen.clear();next=null;loading=false;api.logout();adapter.notifyDataSetChanged();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);restrict="public";bookmarkTag=null;updateAccount();}
+            if(i==1){generation++;items.clear();seen.clear();next=null;loading=false;api.logout();adapter.notifyDataSetChanged();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);restrict="public";bookmarkTag=null;filter=new SearchOptions();updateRatingLabel();updateAccount();}
           }}).show();
     }
     private void beginLogin(){
@@ -129,13 +129,25 @@ public class MainActivity extends Activity {
           }});}});
     }
     private void openFeed(String title,String query){
-        if(!api.loggedIn())return;mode=title;heading.setText(title);
+        if(!api.loggedIn())return;mode=title;heading.setText(title);updateRatingLabel();
         searchRow.setVisibility("搜索".equals(title)?View.VISIBLE:View.GONE);shelfRow.setVisibility("收藏".equals(title)?View.VISIBLE:View.GONE);
         if("收藏".equals(title)&&"private".equals(restrict))getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         if("推荐".equals(title))reset(PixivApi.url("v1/illust/recommended","filter","for_android","include_privacy_policy","true","include_ranking_illusts","false"));
         else if("排行榜".equals(title))reset(PixivApi.url("v1/illust/ranking","filter","for_android","mode","day"));
         else if("收藏".equals(title)){long id=api.userId();if(id<=0){Ui.error(this,"暂未取得账号信息，请重新登录");return;}heading.setText("private".equals(restrict)?"私人收藏":"公开收藏");publicShelf.setText("public".equals(restrict)?"● 公开":"公开");privateShelf.setText("private".equals(restrict)?"● 私人":"私人");tagButton.setText(bookmarkTag==null?"全部标签":bookmarkTag);reset(bookmarkUrl(id,restrict,bookmarkTag));}
         else if(query!=null)reset(filter.url(query));
+    }
+    private void updateRatingLabel(){
+        if(ageButton!=null)ageButton.setText(filter.age.label);
+        if(filterButton!=null)filterButton.setText(filter.count()==0?"筛选":"筛选 "+filter.count());
+        if(account!=null&&api.loggedIn())account.setText(api.userName()+" · "+filter.age.label);
+    }
+    private void chooseAgeRating(){
+        new AlertDialog.Builder(this).setTitle("年龄分级").setSingleChoiceItems(AgeRating.labels(),filter.age.ordinal(),
+          new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int index){
+            AgeRating nextAge=AgeRating.values()[index];d.dismiss();if(nextAge==filter.age)return;
+            filter.age=nextAge;updateRatingLabel();if(baseUrl!=null)reset(baseUrl);
+        }}).setNegativeButton("取消",null).show();
     }
     static String bookmarkUrl(long id,String restrict,String tag){
         if(!"public".equals(restrict)&&!"private".equals(restrict))throw new IllegalArgumentException("restrict");
@@ -165,11 +177,11 @@ public class MainActivity extends Activity {
     }
     private void load(final String url){
         if(loading||url==null||!api.loggedIn())return;
-        loading=true;final int ticket=generation;final SearchOptions activeFilter="搜索".equals(mode)?filter:null;status.setText("正在加载…");more.setEnabled(false);
+        loading=true;final int ticket=generation;final SearchOptions activeFilter="搜索".equals(mode)?filter:null;final AgeRating activeAge=filter.age;status.setText("正在加载…");more.setEnabled(false);
         requests.execute(new Runnable(){public void run(){
             final ArrayList<Artwork> page=new ArrayList<>();String after=null,problem=null;
             try{JSONObject response=api.getJson(url);JSONArray list=response.optJSONArray("illusts");if(list!=null)for(int i=0;i<list.length();i++){
-                    JSONObject j=list.optJSONObject(i);if(j!=null&&(activeFilter==null?Artwork.show(j):activeFilter.accepts(j)))page.add(new Artwork(j));}
+                    JSONObject j=list.optJSONObject(i);if(j!=null&&(activeFilter==null?Artwork.show(j,activeAge):activeFilter.accepts(j)))page.add(new Artwork(j));}
                 after=response.optString("next_url","");if(after.isEmpty()||"null".equals(after)||after.equals(url))after=null;
                 if(after!=null)PixivApi.validateApi(after);
             }catch(Exception e){problem=Ui.safeError(e);}
@@ -196,7 +208,7 @@ public class MainActivity extends Activity {
                 cell.artist=Ui.text(MainActivity.this,"",12,Ui.MUTED,false);cell.artist.setSingleLine(true);cell.artist.setEllipsize(android.text.TextUtils.TruncateAt.END);Ui.pad(cell.artist,5);box.addView(cell.artist);
                 box.setTag(cell);convert=box;
             }else cell=(Cell)convert.getTag();
-            Artwork art=items.get(pos);cell.title.setText(art.title+(art.pages.size()>1?" · "+art.pages.size()+"P":""));cell.artist.setText(art.artist);
+            Artwork art=items.get(pos);cell.title.setText(art.title+(art.pages.size()>1?" · "+art.pages.size()+"P":""));cell.artist.setText(art.artist+" · "+AgeRating.classificationLabel(art.ageCode));
             images.load(art.small,cell.image,Ui.dp(MainActivity.this,200));return convert;
         }
     }

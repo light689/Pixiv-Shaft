@@ -26,6 +26,8 @@ final class FilterSheet {
         final Spinner type=choice(a,form,"作品类别",new String[]{"全部","插画与动图","插画","漫画","动图"},idx(types,old.type));
         final Spinner ratio=choice(a,form,"纵横比",new String[]{"不限","横图","竖图","正方形"},idx(ratios,old.ratio));
         final Spinner res=choice(a,form,"分辨率",new String[]{"不限","≥ 3000","1000–2999","≤ 999"},old.resolution);
+        final Spinner age=choice(a,form,"年龄分级",AgeRating.labels(),old.age.ordinal());
+        form.addView(Ui.text(a,"仅筛选当前 Pixiv 账号有权浏览的作品，不改变账号年龄或访问设置。",12,Ui.MUTED,false));
         final Spinner ai=choice(a,form,"AI 作品",new String[]{"全部","屏蔽 AI","仅看 AI"},old.ai);
         final EditText min=field(a,form,"收藏数下限（不限留空）",old.min>0?""+old.min:"",true);
         final EditText max=field(a,form,"收藏数上限（不限留空）",old.max>0?""+old.max:"",true);
@@ -40,7 +42,7 @@ final class FilterSheet {
         clear.setOnClickListener(new View.OnClickListener(){public void onClick(View v){d.dismiss();cb.apply(new SearchOptions());}});
         apply.setOnClickListener(new View.OnClickListener(){public void onClick(View v){try{
             SearchOptions o=new SearchOptions();o.sort=sorts[sort.getSelectedItemPosition()];o.target=targets[target.getSelectedItemPosition()];
-            o.type=types[type.getSelectedItemPosition()];o.ratio=ratios[ratio.getSelectedItemPosition()];o.resolution=res.getSelectedItemPosition();o.ai=ai.getSelectedItemPosition();
+            o.type=types[type.getSelectedItemPosition()];o.ratio=ratios[ratio.getSelectedItemPosition()];o.resolution=res.getSelectedItemPosition();o.ai=ai.getSelectedItemPosition();o.age=AgeRating.values()[age.getSelectedItemPosition()];
             o.min=integer(min);o.max=integer(max);o.bucket=Integer.parseInt(buckets[bucket.getSelectedItemPosition()]);
             o.start=value(start);o.end=value(end);o.tool=value(tool);o.lang=value(lang);
             if(!SearchOptions.dateValid(o.start)||!SearchOptions.dateValid(o.end)||(!o.start.isEmpty()&&!o.end.isEmpty()&&o.start.compareTo(o.end)>0) || (o.max>0&&o.max<o.min))throw new IllegalArgumentException();
