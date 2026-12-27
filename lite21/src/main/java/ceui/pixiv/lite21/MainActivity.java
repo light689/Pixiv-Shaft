@@ -1,0 +1,168 @@
+package ceui.pixiv.lite21;
+
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+import org.json.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+public class MainActivity extends Activity {
+    private final ExecutorService requests=Executors.newSingleThreadExecutor();
+    private final ArrayList<Artwork> items=new ArrayList<>();
+    private final HashSet<Long> seen=new HashSet<>();
+    private PixivApi api;
+    private Images images;
+    private GridView grid;
+    private FeedAdapter adapter;
+    private TextView account,status,heading;
+    private EditText search;
+    private LinearLayout loginBox,feedBox;
+    private Button more,login;
+    private String next,baseUrl,mode="推荐";
+    private boolean loading,authBusy;
+    private int generation;
+
+    @Override protected void onCreate(Bundle saved){
+        super.onCreate(saved);api=PixivApi.get(this);images=new Images();
+        buildView();updateAccount();if(!handleCallback(getIntent())&&api.loggedIn())openFeed("推荐",null);
+    }
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);handleCallback(intent);}
+    private void buildView(){
+        LinearLayout root=Ui.column(this);root.setBackgroundColor(Ui.PAPER);root.setFitsSystemWindows(true);
+        LinearLayout header=Ui.row(this);header.setBackgroundColor(Ui.WHITE);Ui.pad(header,12);header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout brand=Ui.column(this);brand.addView(Ui.text(this,"PixShaft Lite",21,Ui.INK,true));
+        account=Ui.text(this,"Android 5.0 · 独立精简版",12,Ui.MUTED,false);brand.addView(account);
+        header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        login=Ui.button(this,"登录");header.addView(login);
+        login.setOnClickListener(new View.OnClickListener(){public void onClick(View v){accountDialog();}});
+        root.addView(header);
+        loginBox=Ui.column(this);Ui.pad(loginBox,24);
+        loginBox.addView(Ui.text(this,"浏览插画与漫画",24,Ui.INK,true));
+        TextView why=Ui.text(this,"使用你的 Pixiv 账号登录，直接连接 Pixiv。\n不包含广告、社区服务、遥测、AI 推理或原生库。\n精简版默认仅显示普通全年龄作品。",15,Ui.MUTED,false);why.setPadding(0,Ui.dp(this,12),0,Ui.dp(this,20));loginBox.addView(why);
+        Button browser=Ui.button(this,"在浏览器登录 Pixiv");loginBox.addView(browser);
+        browser.setOnClickListener(new View.OnClickListener(){public void onClick(View v){beginLogin();}});
+        Button token=Ui.button(this,"使用自己的 refresh token（可选）");loginBox.addView(token);
+        token.setOnClickListener(new View.OnClickListener(){public void onClick(View v){askRefresh();}});
+        root.addView(loginBox,new LinearLayout.LayoutParams(-1,-2));
+        feedBox=Ui.column(this);
+        LinearLayout nav=Ui.row(this);nav.setBackgroundColor(Ui.WHITE);
+        for(final String title:new String[]{"推荐","排行榜","搜索","收藏"}){
+            Button b=Ui.button(this,title);nav.addView(b,new LinearLayout.LayoutParams(0,Ui.dp(this,48),1));
+            b.setOnClickListener(new View.OnClickListener(){public void onClick(View v){
+                if("搜索".equals(title)){mode=title;heading.setText(title);search.setVisibility(View.VISIBLE);search.requestFocus();}
+                else openFeed(title,null);
+            }});
+        }
+        feedBox.addView(nav);
+        LinearLayout searchRow=Ui.row(this);Ui.pad(searchRow,6);
+        search=new EditText(this);search.setSingleLine(true);search.setHint("画作、标签或作者");search.setTextSize(16);
+        searchRow.addView(search,new LinearLayout.LayoutParams(0,-2,1));Button submit=Ui.button(this,"查找");searchRow.addView(submit);
+        submit.setOnClickListener(new View.OnClickListener(){public void onClick(View v){String q=search.getText().toString().trim();if(!q.isEmpty())openFeed("搜索",q);}});
+        search.setOnEditorActionListener(new TextView.OnEditorActionListener(){public boolean onEditorAction(TextView v,int id,android.view.KeyEvent event){if(id!=0||event!=null){String q=search.getText().toString().trim();if(!q.isEmpty())openFeed("搜索",q);return true;}return false;}});
+        feedBox.addView(searchRow);
+        LinearLayout titleRow=Ui.row(this);Ui.pad(titleRow,8);heading=Ui.text(this,"推荐",17,Ui.INK,true);
+        titleRow.addView(heading,new LinearLayout.LayoutParams(0,-2,1));Button refresh=Ui.button(this,"刷新");
+        refresh.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(baseUrl!=null)reset(baseUrl);}});
+        titleRow.addView(refresh);feedBox.addView(titleRow);
+        grid=new GridView(this);grid.setNumColumns(2);grid.setHorizontalSpacing(Ui.dp(this,6));grid.setVerticalSpacing(Ui.dp(this,6));Ui.pad(grid,6);grid.setClipToPadding(false);grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+        adapter=new FeedAdapter();grid.setAdapter(adapter);
+        grid.setOnItemClickListener(new AdapterView.OnItemClickListener(){public void onItemClick(AdapterView<?> parent,View view,int i,long id){Intent intent=new Intent(MainActivity.this,DetailActivity.class);intent.putExtra("id",items.get(i).id);startActivity(intent);}});
+        grid.setOnScrollListener(new AbsListView.OnScrollListener(){public void onScrollStateChanged(AbsListView v,int state){}
+            public void onScroll(AbsListView v,int first,int visible,int total){if(!loading&&next!=null&&total>0&&first+visible>=total-4)load(next);}});
+        feedBox.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+        status=Ui.text(this,"",13,Ui.MUTED,false);Ui.pad(status,8);feedBox.addView(status);
+        more=Ui.button(this,"加载更多");more.setOnClickListener(new View.OnClickListener(){public void onClick(View v){if(next!=null)load(next);else if(baseUrl!=null)reset(baseUrl);}});
+        feedBox.addView(more);root.addView(feedBox,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);
+    }
+    private void updateAccount(){
+        boolean yes=api.loggedIn();loginBox.setVisibility(yes?View.GONE:View.VISIBLE);feedBox.setVisibility(yes?View.VISIBLE:View.GONE);
+        login.setText(yes?"账号":"登录");account.setText(yes?api.userName()+" · 普通内容":"Android 5.0 · 独立精简版");
+    }
+    private void accountDialog(){
+        if(!api.loggedIn()){beginLogin();return;}
+        new AlertDialog.Builder(this).setTitle(api.userName()).setItems(new String[]{"返回","退出本机账号"},
+          new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){
+            if(i==1){generation++;items.clear();seen.clear();next=null;loading=false;api.logout();adapter.notifyDataSetChanged();updateAccount();}
+          }}).show();
+    }
+    private void beginLogin(){
+        if(authBusy)return;
+        try{String uri=api.beginLogin();startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(uri)));}
+        catch(Exception e){Ui.error(this,"无法启动安全登录，请检查系统浏览器和设备的密钥存储。");}
+    }
+    private void askRefresh(){
+        if(authBusy)return;
+        final EditText t=new EditText(this);t.setSingleLine(true);t.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);t.setHint("仅在本机填写");
+        new AlertDialog.Builder(this).setTitle("自己的刷新令牌").setMessage("仅发送到 Pixiv OAuth 官方服务器，不使用第三方账号服务。").setView(t)
+          .setNegativeButton("取消",null).setPositiveButton("登录",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int i){
+            final String value=t.getText().toString();t.setText("");auth(new Job(){public void run()throws Exception{api.importRefresh(value);}});
+          }}).show();
+    }
+    private interface Job{void run()throws Exception;}
+    private boolean handleCallback(Intent intent){
+        Uri uri=intent==null?null:intent.getData();
+        if(uri==null||!"pixiv".equals(uri.getScheme())||!"account".equals(uri.getHost())||!"/login".equals(uri.getPath()))return false;
+        final Uri cb=uri;setIntent(new Intent(this,MainActivity.class));auth(new Job(){public void run()throws Exception{api.finishLogin(cb);}});return true;
+    }
+    private void auth(final Job job){
+        if(authBusy)return;authBusy=true;login.setEnabled(false);login.setText("登录中");
+        requests.execute(new Runnable(){public void run(){String error=null;try{job.run();}catch(Exception e){error=Ui.safeError(e);}
+          final String problem=error;runOnUiThread(new Runnable(){public void run(){
+            if(isFinishing()||isDestroyed())return;authBusy=false;login.setEnabled(true);updateAccount();
+            if(problem==null)openFeed("推荐",null);else Ui.error(MainActivity.this,problem);
+          }});}});
+    }
+    private void openFeed(String title,String query){
+        if(!api.loggedIn())return;mode=title;heading.setText(title);
+        if("推荐".equals(title))reset(PixivApi.url("v1/illust/recommended","filter","for_android","include_privacy_policy","true","include_ranking_illusts","false"));
+        else if("排行榜".equals(title))reset(PixivApi.url("v1/illust/ranking","filter","for_android","mode","day"));
+        else if("收藏".equals(title)){long id=api.userId();if(id<=0){Ui.error(this,"暂未取得账号信息，请重新登录");return;}reset(PixivApi.url("v1/user/bookmarks/illust","user_id",String.valueOf(id),"restrict","public","filter","for_android"));}
+        else if(query!=null)reset(PixivApi.url("v1/search/illust","filter","for_android","word",query,"sort","date_desc","search_target","partial_match_for_tags","include_translated_tag_results","true","merge_plain_keyword_results","true"));
+    }
+    private void reset(String url){
+        generation++;loading=false;next=null;baseUrl=url;seen.clear();items.clear();adapter.notifyDataSetChanged();grid.setSelection(0);load(url);
+    }
+    private void load(final String url){
+        if(loading||url==null||!api.loggedIn())return;
+        loading=true;final int ticket=generation;status.setText("正在加载…");more.setEnabled(false);
+        requests.execute(new Runnable(){public void run(){
+            final ArrayList<Artwork> page=new ArrayList<>();String after=null,problem=null;
+            try{JSONObject response=api.getJson(url);JSONArray list=response.optJSONArray("illusts");if(list!=null)for(int i=0;i<list.length();i++){
+                    JSONObject j=list.optJSONObject(i);if(j!=null&&Artwork.show(j))page.add(new Artwork(j));}
+                after=response.optString("next_url","");if(after.isEmpty()||"null".equals(after)||after.equals(url))after=null;
+                if(after!=null)PixivApi.validateApi(after);
+            }catch(Exception e){problem=Ui.safeError(e);}
+            final String upcoming=after,error=problem;
+            runOnUiThread(new Runnable(){public void run(){
+                if(isFinishing()||isDestroyed()||ticket!=generation)return;
+                loading=false;more.setEnabled(true);
+                if(error!=null){next=url;status.setText(error);more.setText("重试");return;}
+                for(Artwork a:page)if(seen.add(a.id))items.add(a);
+                next=upcoming;adapter.notifyDataSetChanged();status.setText(items.isEmpty()?"没有可显示的普通作品":items.size()+" 件作品");more.setText(next==null?"刷新":"加载更多");
+            }});
+        }});
+    }
+    @Override protected void onDestroy(){generation++;requests.shutdownNow();images.close();super.onDestroy();}
+    private final class FeedAdapter extends BaseAdapter{
+        public int getCount(){return items.size();}public Object getItem(int i){return items.get(i);}public long getItemId(int i){return items.get(i).id;}
+        public View getView(int pos,View convert,ViewGroup parent){
+            Cell cell;
+            if(convert==null){
+                cell=new Cell();LinearLayout box=Ui.column(MainActivity.this);box.setBackground(Ui.rounded(MainActivity.this,Ui.WHITE,8));
+                cell.image=new ImageView(MainActivity.this);cell.image.setScaleType(ImageView.ScaleType.CENTER_CROP);cell.image.setBackgroundColor(0xFFE3EDF1);
+                box.addView(cell.image,new LinearLayout.LayoutParams(-1,Ui.dp(MainActivity.this,168)));
+                cell.title=Ui.text(MainActivity.this,"",14,Ui.INK,true);cell.title.setSingleLine(true);cell.title.setEllipsize(android.text.TextUtils.TruncateAt.END);Ui.pad(cell.title,5);box.addView(cell.title);
+                cell.artist=Ui.text(MainActivity.this,"",12,Ui.MUTED,false);cell.artist.setSingleLine(true);cell.artist.setEllipsize(android.text.TextUtils.TruncateAt.END);Ui.pad(cell.artist,5);box.addView(cell.artist);
+                box.setTag(cell);convert=box;
+            }else cell=(Cell)convert.getTag();
+            Artwork art=items.get(pos);cell.title.setText(art.title+(art.pages.size()>1?" · "+art.pages.size()+"P":""));cell.artist.setText(art.artist);
+            images.load(art.small,cell.image,Ui.dp(MainActivity.this,200));return convert;
+        }
+    }
+    static final class Cell{ImageView image;TextView title,artist;}
+}

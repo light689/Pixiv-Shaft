@@ -1,0 +1,37 @@
+package ceui.pixiv.lite21;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.widget.*;
+
+final class Ui {
+    static final int PAPER=Color.rgb(245,248,250), INK=Color.rgb(23,53,70), MUTED=Color.rgb(79,105,118);
+    static final int BLUE=Color.rgb(0,120,184), WHITE=Color.WHITE;
+    static int dp(Context c,float v){return (int)(v*c.getResources().getDisplayMetrics().density+0.5f);}
+    static LinearLayout column(Context c){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.VERTICAL);return l;}
+    static LinearLayout row(Context c){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.HORIZONTAL);return l;}
+    static TextView text(Context c,String s,int size,int color,boolean bold){
+        TextView t=new TextView(c);t.setText(s);t.setTextSize(size);t.setTextColor(color);
+        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;
+    }
+    static Button button(Context c,String s){
+        Button b=new Button(c);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setMinHeight(dp(c,48));return b;
+    }
+    static GradientDrawable rounded(Context c,int color,int radius){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;
+    }
+    static void pad(View v,int n){int p=dp(v.getContext(),n);v.setPadding(p,p,p,p);}
+    static void error(Activity a,String message){if(!a.isFinishing())Toast.makeText(a,message,Toast.LENGTH_LONG).show();}
+    static String safeError(Exception e){
+        if(e instanceof PixivApi.HttpError)return e.getMessage();
+        if(e instanceof java.net.UnknownHostException)return "无法解析 Pixiv 域名，请检查网络";
+        if(e instanceof java.net.SocketTimeoutException)return "连接超时，请重试";
+        if(e instanceof javax.net.ssl.SSLException)return "系统 TLS 或证书验证失败，请检查设备日期和系统证书";
+        if(e instanceof java.io.IOException)return "请求失败："+(e.getMessage()==null?"请重试":e.getMessage());
+        return "操作失败，请重试；不会忽略系统证书校验";
+    }
+}

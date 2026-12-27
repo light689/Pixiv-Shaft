@@ -1,3 +1,5 @@
+> **Android 5.0 Lite variant:** [standalone API 21 build and compatibility notes](lite21/README.md). This is separate from the modern app described below.
+
 <div align="center">
 
 <a href="https://pixshaft.com" title="pixshaft.com — the Shaft website">
